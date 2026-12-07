@@ -28,7 +28,10 @@ jobs:
           gradle-version: '8.7'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          cmdline-tools-version: 8512546
 
       - name: Bundle web app into APK assets
         run: |
