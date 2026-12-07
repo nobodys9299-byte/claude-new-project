@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0284c7">
+<title>AirPulse — send files to any device</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root{
+    --bg:#f8fafc; --card:#fff; --ink:#0f172a; --muted:#64748b;
+    --line:#e2e8f0; --brand:#0284c7; --brand-dark:#0369a1; --soft:#e0f2fe;
+    --grad:linear-gradient(135deg,#0284c7,#6366f1);
+    --good:#10b981; --bad:#ef4444;
+    --r-lg:16px; --r-md:12px; --r-sm:8px;
+    --shadow:0 1px 3px rgba(0,0,0,.06),0 8px 24px -12px rgba(15,23,42,.18);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg);color:var(--ink);min-height:100vh;
+    display:flex;flex-direction:column;line-height:1.5;
+    -webkit-tap-highlight-color:transparent;
+  }
+  header{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line);
+    position:sticky;top:0;z-index:20;
+  }
+  .brand{display:flex;align-items:center;gap:10px}
+  .mark{
+    width:38px;height:38px;border-radius:10px;background:var(--grad);
+    display:grid;place-items:center;box-shadow:0 4px 12px rgba(2,132,199,.3);flex:0 0 auto;
+  }
+  .wordmark{font-weight:800;font-size:1.15rem;letter-spacing:-.02em;
+    background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .tag{font-size:.7rem;color:var(--muted);font-weight:600;margin-top:-2px}
+  .status{display:flex;align-items:center;gap:6px;font-size:.75rem;color:var(--muted);font-weight:600}
+  .dot{width:7px;height:7px;border-radius:50%;background:#cbd5e1;transition:background .2s}
+  .dot.on{background:var(--good);box-shadow:0 0 0 3px rgba(16,185,129,.15)}
+  .dot.warn{background:#f59e0b}
+
+  main{flex:1;width:100%;max-width:960px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:16px}
+
+  .mode-switch{display:flex;background:#eef2f7;padding:4px;border-radius:14px;width:100%;max-width:420px;margin:0 auto}
+  .mode-switch button{
+    flex:1;border:0;background:none;border-radius:10px;padding:10px 8px;
+    font:inherit;font-size:.9rem;font-weight:700;color:var(--muted);cursor:pointer;
+  }
+  .mode-switch button[aria-selected="true"]{background:#fff;color:var(--brand);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px;box-shadow:var(--shadow)}
+  .card h2{font-size:1rem;font-weight:800;margin-bottom:4px}
+  .card p.lead{font-size:.85rem;color:var(--muted);margin-bottom:16px}
+
+  .code-row{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+  .code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:1.9rem;font-weight:800;
+    letter-spacing:.12em;color:var(--brand);background:var(--soft);
+    border:2px dashed rgba(2,132,199,.5);border-radius:14px;padding:10px 16px;flex:1;min-width:170px;text-align:center;
+  }
+  .code.small{font-size:1.35rem;padding:8px 12px}
+
+  .btn{
+    border:0;background:var(--brand);color:#fff;font:inherit;font-weight:700;font-size:.9rem;
+    padding:11px 18px;border-radius:12px;cursor:pointer;display:inline-flex;align-items:center;
+    justify-content:center;gap:8px;box-shadow:0 4px 14px rgba(2,132,199,.25);transition:background .15s,transform .1s;
+  }
+  .btn:hover{background:var(--brand-dark)}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:#eef2f7;color:var(--ink);box-shadow:none}
+  .btn.ghost:hover{background:#e2e8f0}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.block{width:100%}
+
+  .drop{
+    border:2px dashed #cbd5e1;border-radius:14px;background:#fbfdff;padding:26px 16px;
+    text-align:center;cursor:pointer;transition:border-color .15s,background .15s;
+  }
+  .drop:hover,.drop.over{border-color:var(--brand);background:var(--soft)}
+  .drop .ico{width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:var(--soft);
+    display:grid;place-items:center;color:var(--brand)}
+  .drop strong{display:block;font-size:.95rem}
+  .drop small{color:var(--muted);font-size:.78rem}
+
+  .pin-input{
+    display:flex;gap:10px;flex-wrap:wrap;
+  }
+  .pin-input input{
+    flex:1;min-width:180px;font-family:ui-monospace,Menlo,monospace;font-size:1.5rem;
+    letter-spacing:.18em;text-align:center;text-transform:uppercase;
+    border:2px solid var(--line);border-radius:12px;padding:10px 12px;outline:none;color:var(--ink);background:#fff;
+  }
+  .pin-input input:focus{border-color:var(--brand);box-shadow:0 0 0 4px rgba(2,132,199,.12)}
+
+  .transfer{display:none;margin-top:16px;padding:14px;background:#f8fafc;border:1px solid var(--line);border-radius:12px}
+  .transfer.show{display:block}
+  .t-head{display:flex;justify-content:space-between;gap:10px;font-size:.85rem;font-weight:700}
+  .t-head .speed{color:var(--brand)}
+  .bar{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin:8px 0 6px}
+  .bar>i{display:block;height:100%;width:0;background:var(--grad);border-radius:99px;transition:width .12s linear}
+  .t-foot{display:flex;justify-content:space-between;font-size:.75rem;color:var(--muted)}
+  .file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+
+  .incoming{
+    display:none;border:1px solid rgba(16,185,129,.35);background:#f0fdf9;border-radius:12px;
+    padding:14px;margin-top:14px;font-size:.85rem;
+  }
+  .incoming.show{display:block}
+  .incoming a{color:var(--good);font-weight:800;text-decoration:none;word-break:break-all}
+
+  .steps{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  .step{display:flex;gap:12px;align-items:flex-start;font-size:.82rem;color:var(--muted)}
+  .step b{display:block;color:var(--ink);font-size:.85rem}
+  .n{
+    flex:0 0 24px;height:24px;border-radius:50%;background:var(--soft);color:var(--brand);
+    font-size:.75rem;font-weight:800;display:grid;place-items:center;
+  }
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  @media (max-width:700px){.grid2{grid-template-columns:1fr}}
+
+  footer{padding:18px 20px 28px;text-align:center;font-size:.75rem;color:var(--muted)}
+  footer a{color:var(--brand);text-decoration:none;font-weight:600}
+
+  .toast{
+    position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;
+    background:var(--ink);color:#fff;font-size:.85rem;font-weight:600;padding:10px 16px;border-radius:12px;
+    transition:opacity .2s,transform .2s;z-index:50;max-width:90vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  :focus-visible{outline:3px solid rgba(2,132,199,.5);outline-offset:2px;border-radius:6px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+  /* TV / 10-foot mode: bigger tap targets, higher contrast */
+  body.tv{--bg:#090d16;--card:#111a2b;--ink:#f8fafc;--muted:#94a3b8;--line:#233047}
+  body.tv header{background:#0d1524}
+  body.tv .code{background:rgba(56,189,248,.1)}
+  body.tv .drop{background:rgba(255,255,255,.02)}
+  body.tv footer{color:#64748b}
+  body.tv .brand .wordmark{-webkit-text-fill-color:#7dd3fc;background:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="mark">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+      </svg>
+    </div>
+    <div>
+      <div class="wordmark">AirPulse</div>
+      <div class="tag">Any device. Any size file.</div>
+    </div>
+  </div>
+  <div class="status"><span class="dot" id="netDot"></span><span id="netLabel">Offline</span></div>
+</header>
+
+<main>
+  <div class="mode-switch" role="tablist" aria-label="Send or receive">
+    <button id="tabSend" role="tab" aria-selected="true" aria-controls="panelSend">Send files</button>
+    <button id="tabRecv" role="tab" aria-selected="false" aria-controls="panelRecv">Receive files</button>
+  </div>
+
+  <!-- SEND -->
+  <section id="panelSend" class="grid2" role="tabpanel">
+    <div class="card">
+      <h2>Your device code</h2>
+      <p class="lead">Enter this code on the other device, then pick the files to send.</p>
+      <div class="code-row">
+        <div class="code" id="myCode">·······</div>
+        <button class="btn ghost" id="copyBtn" title="Copy code">Copy</button>
+      </div>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div><b>Open AirPulse on the other device</b>Phone, tablet, TV browser or another computer.</div></div>
+        <div class="step"><span class="n">2</span><div><b>Choose “Receive files”</b>and type the code above.</div></div>
+        <div class="step"><span class="n">3</span><div><b>Drop your files here</b>They go straight device-to-device, never stored on a server.</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Send files</h2>
+      <p class="lead" id="sendHint">Waiting for a receiver to connect…</p>
+      <div class="drop" id="dropzone" tabindex="0" role="button" aria-label="Choose files to send">
+        <input type="file" id="fileInput" multiple hidden>
+        <div class="ico">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <strong>Choose files or drop them here</strong>
+        <small>Photos, videos, documents, folders — any size</small>
+      </div>
+
+      <div class="transfer" id="sendTransfer">
+        <div class="t-head"><span class="file-name" id="sendName">file</span><span class="speed" id="sendSpeed">0 MB/s</span></div>
+        <div class="bar"><i id="sendBar"></i></div>
+        <div class="t-foot"><span id="sendStatus">Sending…</span><span id="sendPct">0%</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RECEIVE -->
+  <section id="panelRecv" class="grid2" role="tabpanel" hidden>
+    <div class="card">
+      <h2>Connect to a sender</h2>
+      <p class="lead">Ask for the 6-character code shown on the sending device.</p>
+      <div class="pin-input">
+        <input id="peerCode" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="ABC123" aria-label="Sender code">
+        <button class="btn" id="connectBtn">Connect</button>
+      </div>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><div><b>Type the code</b>Case doesn’t matter.</div></div>
+        <div class="step"><span class="n">2</span><div><b>Press Connect</b>The sender sees “receiver connected”.</div></div>
+        <div class="step"><span class="n">3</span><div><b>Files appear below</b>Tap a file to save it.</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Incoming files</h2>
+      <p class="lead" id="recvHint">Nothing connected yet.</p>
+      <div class="transfer" id="recvTransfer">
+        <div class="t-head"><span class="file-name" id="recvName">file</span><span class="speed" id="recvSpeed">0 MB/s</span></div>
+        <div class="bar"><i id="recvBar"></i></div>
+        <div class="t-foot"><span id="recvStatus">Receiving…</span><span id="recvPct">0%</span></div>
+      </div>
+      <div id="incomingList"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Peer-to-peer over WebRTC — files travel directly between your devices.
+  <br><a href="https://github.com/nobodys9299-byte/claude-new-project" target="_blank" rel="noopener">Source on GitHub</a>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var CHUNK = 64 * 1024;        // 64 KB per message
+  var HIGH_WATER = 4 * 1024 * 1024;
+
+  var toastTimer;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+  function fmtBytes(n) {
+    if (n < 1024) return n + ' B';
+    var u = ['KB', 'MB', 'GB', 'TB'], i = -1;
+    do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
+    return n.toFixed(n < 10 ? 1 : 0) + ' ' + u[i];
+  }
+  function fmtSpeed(bps) { return fmtBytes(bps) + '/s'; }
+  function randomCode(len) {
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '';
+    for (var i = 0; i < len; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+  function setNet(state, label) {
+    var d = $('netDot');
+    d.className = 'dot' + (state === 'on' ? ' on' : state === 'warn' ? ' warn' : '');
+    $('netLabel').textContent = label;
+  }
+
+  /* ---------- TV detection: big-screen / remote-driven layout ---------- */
+  if (/TV|BRAVIA|AFT[A-Z]|SmartTV|Web0S|Tizen|HbbTV/i.test(navigator.userAgent) ||
+      window.matchMedia('(min-width: 1400px) and (pointer: coarse)').matches) {
+    document.body.classList.add('tv');
+  }
+
+  /* ---------- Tabs ---------- */
+  function showTab(which) {
+    var send = which === 'send';
+    $('tabSend').setAttribute('aria-selected', String(send));
+    $('tabRecv').setAttribute('aria-selected', String(!send));
+    $('panelSend').hidden = !send;
+    $('panelRecv').hidden = send;
+  }
+  $('tabSend').addEventListener('click', function () { showTab('send'); });
+  $('tabRecv').addEventListener('click', function () { showTab('recv'); });
+
+  /* ---------- Peer setup ---------- */
+  var peer = null;
+  var peerId = null;
+  var conn = null;
+  var isReceiver = false;
+
+  function initPeer(fixedId) {
+    return new Promise(function (resolve, reject) {
+      var id = fixedId || 'airpulse-' + randomCode(6);
+      var p = new Peer(id, {
+        debug: 0,
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:global.stun.twilio.com:3478' }
+          ]
+        }
+      });
+      var settled = false;
+      p.on('open', function (assigned) {
+        settled = true;
+        peer = p;
+        peerId = assigned;
+        setNet('on', 'Ready');
+        resolve(assigned);
+      });
+      p.on('error', function (err) {
+        if (!settled) { settled = true; reject(err); }
+        else if (err.type === 'peer-unavailable') {
+          toast('No device answered with that code.');
+          $('recvHint').textContent = 'Code not found. Check it and try again.';
+        } else if (err.type === 'unavailable-id') {
+          toast('That code is taken — refresh to get a new one.');
+        }
+      });
+      setTimeout(function () {
+        if (!settled) { settled = true; reject(new Error('timeout')); }
+      }, 15000);
+    });
+  }
+
+  function wireConnection(c) {
+    conn = c;
+    c.on('open', function () {
+      if (isReceiver) {
+        $('recvHint').textContent = 'Connected. Waiting for the sender to choose files…';
+      } else {
+        $('sendHint').textContent = 'Receiver connected. Pick the files to send.';
+        $('myCode').classList.add('small');
+      }
+    });
+    c.on('close', function () {
+      toast('Connection closed.');
+      if (isReceiver) $('recvHint').textContent = 'Sender disconnected. Connect again to keep receiving.';
+      else $('sendHint').textContent = 'Receiver disconnected. Share your code again to reconnect.';
+    });
+    c.on('error', function () { toast('Connection error. Try connecting again.'); });
+    if (isReceiver) c.on('data', onReceiveData);
+    else c.on('data', onSendAck);
+  }
+
+  /* ---------- Sender: announce code ---------- */
+  function startSender() {
+    $('myCode').textContent = '······';
+    initPeer().then(function (id) {
+      $('myCode').textContent = id.replace(/^airpulse-/, '');
+    }).catch(function () {
+      $('myCode').textContent = 'RETRY';
+      setNet('warn', 'Offline');
+      toast('Could not reach the signaling service. Check your connection.');
+    });
+
+    if (!peer) {
+      // peer is set inside initPeer on success
+    }
+    // when peer opens we listen for incoming connections
+    var timer = setInterval(function () {
+      if (peer) {
+        clearInterval(timer);
+        peer.on('connection', wireConnection);
+      }
+    }, 200);
+  }
+
+  /* ---------- Receiver: connect with code ---------- */
+  $('connectBtn').addEventListener('click', function () {
+    var code = $('peerCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 6) { toast('Enter the 6-character code.'); return; }
+    isReceiver = true;
+    $('connectBtn').disabled = true;
+    $('recvHint').textContent = 'Connecting…';
+
+    var go = function () {
+      var c = peer.connect('airpulse-' + code, { reliable: true });
+      wireConnection(c);
+      setTimeout(function () {
+        $('connectBtn').disabled = false;
+        if (conn && conn.open) $('recvHint').textContent = 'Connected. Waiting for files…';
+      }, 4000);
+    };
+    if (peer && peer.open) go();
+    else initPeer().then(go).catch(function () {
+      $('connectBtn').disabled = false;
+      $('recvHint').textContent = 'Could not connect. Check your internet and retry.';
+    });
+  });
+
+  $('peerCode').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') $('connectBtn').click();
+  });
+
+  /* ---------- Sender: file selection & streaming ---------- */
+  var queue = [];
+  var sending = false;
+
+  function collectFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return;
+    if (!conn || !conn.open) {
+      toast('No receiver yet — share your code first.');
+      return;
+    }
+    queue = queue.concat(files);
+    if (!sending) sendNext();
+  }
+
+  $('dropzone').addEventListener('click', function () { $('fileInput').click(); });
+  $('dropzone').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('fileInput').click(); }
+  });
+  $('fileInput').addEventListener('change', function (e) {
+    collectFiles(e.target.files);
+    e.target.value = '';
+  });
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    $('dropzone').addEventListener(ev, function (e) { e.preventDefault(); $('dropzone').classList.add('over'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    $('dropzone').addEventListener(ev, function (e) { e.preventDefault(); $('dropzone').classList.remove('over'); });
+  });
+  $('dropzone').addEventListener('drop', function (e) {
+    if (e.dataTransfer && e.dataTransfer.files) collectFiles(e.dataTransfer.files);
+  });
+
+  function sendNext() {
+    if (!queue.length) { sending = false; return; }
+    if (!conn || !conn.open) { sending = false; queue = []; toast('Receiver disconnected.'); return; }
+
+    sending = true;
+    var file = queue.shift();
+    var total = file.size;
+    var sent = 0;
+    var started = performance.now();
+    var lastTick = started, lastBytes = 0;
+
+    $('sendTransfer').classList.add('show');
+    $('sendName').textContent = file.name;
+    $('sendStatus').textContent = 'Sending…';
+    $('sendBar').style.width = '0%';
+    $('sendPct').textContent = '0%';
+    $('sendSpeed').textContent = '0 B/s';
+
+    conn.send({
+      type: 'meta',
+      name: file.name,
+      size: total,
+      mime: file.type || 'application/octet-stream',
+      id: (Date.now() + '-' + Math.random().toString(36).slice(2))
+    });
+
+    var offset = 0;
+    function pump() {
+      if (!conn || !conn.open) { $('sendStatus').textContent = 'Stopped — receiver disconnected'; return; }
+      var dc = conn.dataChannel;
+      if (dc && dc.bufferedAmount > HIGH_WATER) {
+        setTimeout(pump, 40);
+        return;
+      }
+      if (offset >= total) {
+        conn.send({ type: 'done' });
+        $('sendStatus').textContent = 'Sent ✓';
+        $('sendBar').style.width = '100%';
+        $('sendPct').textContent = '100%';
+        setTimeout(function () {
+          if (!queue.length) $('sendTransfer').classList.remove('show');
+        }, 2500);
+        setTimeout(sendNext, 150);
+        return;
+      }
+
+      var slice = file.slice(offset, offset + CHUNK);
+      slice.arrayBuffer().then(function (buf) {
+        conn.send(buf);
+        offset += buf.byteLength;
+        sent = offset;
+        var now = performance.now();
+        if (now - lastTick > 250) {
+          var inst = (sent - lastBytes) / ((now - lastTick) / 1000);
+          $('sendSpeed').textContent = fmtSpeed(inst);
+          lastTick = now; lastBytes = sent;
+        }
+        var pct = Math.min(100, Math.round((sent / total) * 100));
+        $('sendBar').style.width = pct + '%';
+        $('sendPct').textContent = pct + '%';
+        $('sendStatus').textContent = fmtBytes(sent) + ' of ' + fmtBytes(total);
+        pump();
+      }).catch(function () {
+        $('sendStatus').textContent = 'Could not read file';
+        setTimeout(sendNext, 300);
+      });
+    }
+    pump();
+  }
+
+  function onSendAck() { /* receiver acknowledgements are optional */ }
+
+  /* ---------- Receiver: assemble incoming files ---------- */
+  var incoming = null;
+
+  function onReceiveData(data) {
+    if (data && data.type === 'meta') {
+      incoming = { meta: data, parts: [], received: 0, started: performance.now(), lastTick: performance.now(), lastBytes: 0 };
+      $('recvTransfer').classList.add('show');
+      $('recvName').textContent = data.name;
+      $('recvBar').style.width = '0%';
+      $('recvPct').textContent = '0%';
+      $('recvStatus').textContent = 'Receiving…';
+      $('recvSpeed').textContent = '0 B/s';
+      return;
+    }
+    if (data && data.type === 'done') {
+      finishIncoming();
+      return;
+    }
+    if (incoming && data instanceof ArrayBuffer) {
+      incoming.parts.push(data);
+      incoming.received += data.byteLength;
+
+      var now = performance.now();
+      if (now - incoming.lastTick > 250) {
+        var inst = (incoming.received - incoming.lastBytes) / ((now - incoming.lastTick) / 1000);
+        $('recvSpeed').textContent = fmtSpeed(inst);
+        incoming.lastTick = now;
+        incoming.lastBytes = incoming.received;
+      }
+      var pct = Math.min(100, Math.round((incoming.received / incoming.meta.size) * 100));
+      $('recvBar').style.width = pct + '%';
+      $('recvPct').textContent = pct + '%';
+      $('recvStatus').textContent = fmtBytes(incoming.received) + ' of ' + fmtBytes(incoming.meta.size);
+    }
+  }
+
+  function finishIncoming() {
+    if (!incoming) return;
+    var blob = new Blob(incoming.parts, { type: incoming.meta.mime });
+    var url = URL.createObjectURL(blob);
+    var item = document.createElement('div');
+    item.className = 'incoming show';
+    item.innerHTML =
+      '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;">' +
+        '<div style="min-width:0;">' +
+          '<div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(incoming.meta.name) + '</div>' +
+          '<div style="font-size:.75rem;color:var(--muted);">' + fmtBytes(blob.size) + '</div>' +
+        '</div>' +
+        '<a href="' + url + '" download="' + escapeAttr(incoming.meta.name) + '">Save</a>' +
+      '</div>';
+    $('incomingList').prepend(item);
+    $('recvStatus').textContent = 'Received ✓';
+    $('recvBar').style.width = '100%';
+    $('recvPct').textContent = '100%';
+    toast('File ready — tap Save to keep it.');
+    incoming = null;
+    setTimeout(function () { $('recvTransfer').classList.remove('show'); }, 3000);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function escapeAttr(s) { return escapeHtml(s).replace(/`/g, '&#96;'); }
+
+  /* ---------- Copy code ---------- */
+  $('copyBtn').addEventListener('click', function () {
+    var code = $('myCode').textContent.trim();
+    if (!/^[A-Z0-9]{6}$/.test(code)) { toast('Code is still loading…'); return; }
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(code).then(function () { toast('Code copied'); });
+    } else {
+      toast('Code: ' + code);
+    }
+  });
+
+  /* ---------- Boot ---------- */
+  setNet('warn', 'Connecting…');
+  startSender();
+  window.addEventListener('online', function () { setNet('on', 'Ready'); });
+  window.addEventListener('offline', function () { setNet('warn', 'Offline'); });
+})();
+</script>
+</body>
+</html>
